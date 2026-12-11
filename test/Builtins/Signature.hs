@@ -36,8 +36,7 @@ signatureTests =
 type T = Term DeBruijn ()
 type Check = ByteString -> ByteString -> ByteString -> Maybe Bool
 
--- A builtin, its key length, whether the message is fixed at 32 bytes, and
--- how to put a verifier in the record.
+-- What differs between the three builtins.
 data Spec = Spec
   { builtin :: DefaultFun
   , keyLen :: Int

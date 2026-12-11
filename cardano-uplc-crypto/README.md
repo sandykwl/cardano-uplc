@@ -18,7 +18,7 @@ run = evaluateWith defaultParams {signatureChecks = Crypto.libraryChecks}
 The package needs `pkg-config` and two libraries it can find:
 
 - libsodium 1.0.18 or later. Ed25519 acceptance is libsodium's rule, not the
-  specification's. It is the same from 1.0.18 to 1.0.21 and has changed on
+  specification's. It is the same from 1.0.18 to 1.0.22 and has changed on
   libsodium's unreleased `master`. The tests in
   `test/ed25519-edge-vectors.tsv` fail on a library that decides differently.
 - libsecp256k1 0.3.2 or later, built with the `schnorrsig` and `extrakeys`

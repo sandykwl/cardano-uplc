@@ -362,15 +362,15 @@ runBuiltin params f args = case (f, args) of
   where
     var = semanticsVariant params
     checks = signatureChecks params
-    -- D and E bound what builtins read, and what a shift or rotation takes.
     limited = bounded var
 
     hash digest x = do
       bytes <- boundedByteString x
       con CByteString (Right (digest bytes))
 
-    -- Arguments are unlifted first, then the lengths are checked, then the
-    -- verifier is asked. The message length is fixed only for ECDSA.
+    -- The order is plutus-core's: the arguments are read in turn, the message
+    -- with its bound in D and E, then the lengths are checked, then the
+    -- verifier is asked.
     signature check keyLen msgLen k readMsg m s = do
       key <- byteString k
       msg <- readMsg m
@@ -439,7 +439,7 @@ consTakesByte = \case
   VariantE -> True
 
 -- The D and E bounds: integers from -(2^262143) to 2^262143 - 1, bytestrings
--- up to 65536 bytes (plutus-core's Cardano.hs). The integer bound is kept at
+-- up to 65,536 bytes (plutus-core's Cardano.hs). The integer bound is kept at
 -- the top level and not inlined, as in plutus-core, so the big number is built
 -- once.
 integerBound :: Integer
