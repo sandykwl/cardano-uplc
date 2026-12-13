@@ -169,6 +169,9 @@ shrinkConstant = \case
     [CPair a b x' y | x' <- shrinkConstant x]
       <> [CPair a b x y' | y' <- shrinkConstant y]
   CData _ -> []
+  CBLS12_381_G1_Element _ -> []
+  CBLS12_381_G2_Element _ -> []
+  CBLS12_381_MlResult _ -> []
   CValue v ->
     [ CValue (pack (Map.fromList (map (fmap Map.fromList) smaller)))
     | let outer = [(c, Map.toList ts) | (c, ts) <- Map.toList (unpack v)]

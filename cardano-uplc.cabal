@@ -62,6 +62,8 @@ library
   import:          lang
   hs-source-dirs:  src
   exposed-modules:
+    Cardano.UPLC.Bls
+    Cardano.UPLC.Bls.Internal
     Cardano.UPLC.Builtin
     Cardano.UPLC.Constant
     Cardano.UPLC.Data

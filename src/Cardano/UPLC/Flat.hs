@@ -77,7 +77,8 @@ then a 1, so it is always at least one bit long.
 It also turns away values of the BLS12-381 types, because flat never
 carries them: a script holds a curve point as compressed bytes and
 uncompresses it at run time, and an MlResult only exists while a script
-runs. The reference refuses them the same way.
+runs. The reference refuses them the same way, and 'encodeProgram' raises an
+error for one rather than write it.
 
 A @data@ constant whose bytes are not a 'Cardano.UPLC.Data.Data' value is
 turned away too. Bytes after one whole value are not: the reference reads the
@@ -102,7 +103,7 @@ import Data.Vector qualified as Vector
 import Data.Vector.Strict qualified as Strict
 import Data.Word (Word8)
 import Cardano.UPLC.Builtin (DefaultFun)
-import Cardano.UPLC.Constant (Constant (..))
+import Cardano.UPLC.Constant (Constant (..), tyOf)
 import Cardano.UPLC.Data.Cbor.Internal (decodeDataPrefix, encodeData)
 import Cardano.UPLC.Flat.Bits (
   Get,
@@ -140,6 +141,15 @@ import Cardano.UPLC.Value (K, Value, Quantity, k, pack, quantity, unK, unQuantit
 
 {- | Encode a program. Annotations are not written: flat has no place for
 them.
+
+This is partial. A constant that holds a BLS12-381 value has no flat form, and
+encoding it raises an error that names the type and, for a point, says to
+write it with @compress@ instead. The type alone is no obstacle: an empty
+list of G1 elements encodes.
+
+Raising rather than returning an @Either@ is plutus-core's choice too: its
+@Flat@ instances for the three types raise when asked to encode and fail
+when asked to decode, and the message here is the one it raises.
 
 @since 0.1.0
 -}
@@ -182,22 +192,20 @@ putValue c out = case c of
   CPair _ _ x y -> putValue y (putValue x out)
   CData d -> pushByteString (encodeData d) out
   CValue v -> pushListWith putCurrency (Map.toAscList (unpack v)) out
+  -- An error, as in plutus-core-1.70.0.0's instances
+  -- (PlutusCore/Crypto/BLS12_381/G1.hs:86-97, Pairing.hs:56-63): encoding
+  -- never happens on chain, so nothing there has to recover from it.
+  CBLS12_381_G1_Element _ -> error (refusal "bls12_381_G1_element" (Just "bls12_381_G1_compress"))
+  CBLS12_381_G2_Element _ -> error (refusal "bls12_381_G2_element" (Just "bls12_381_G2_compress"))
+  CBLS12_381_MlResult _ -> error (refusal "bls12_381_mlresult" Nothing)
   where
     putCurrency (symbol, tokens) = pushListWith putToken (Map.toAscList tokens) . pushByteString (unK symbol)
     putToken (t, q) = pushInteger (unQuantity q) . pushByteString (unK t)
-
-tyOf :: Constant -> Ty
-tyOf = \case
-  CInteger _ -> TyInteger
-  CByteString _ -> TyByteString
-  CString _ -> TyString
-  CUnit -> TyUnit
-  CBool _ -> TyBool
-  CList t _ -> TyList t
-  CArray t _ -> TyArray t
-  CPair a b _ _ -> TyPair a b
-  CData _ -> TyData
-  CValue _ -> TyValue
+    -- The wording is plutus-core's. Nothing turns an MlResult into bytes.
+    refusal name compress =
+      "Flat encoding is not supported for objects of type "
+        <> name
+        <> maybe "" (\fn -> ": use " <> fn <> " to obtain a bytestring instead.") compress
 
 tyTags :: Ty -> [Word8]
 tyTags = \case

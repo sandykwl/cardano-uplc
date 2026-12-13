@@ -27,8 +27,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   order; the package now depends on `containers`
 - `Cardano.UPLC.Machine`, the CEK machine for every term but `constr` and
   `case`
-- `Cardano.UPLC.Flat`, the flat codec, including `data` constants; the
-  encoder cannot fail
+- `Cardano.UPLC.Flat`, the flat codec, including `data` constants
+- `Cardano.UPLC.Bls`, the BLS12-381 values a constant can hold: two kinds of
+  point and a Miller loop result. Flat cannot write one, and `encodeProgram`
+  raises an error when it meets one, as plutus-core does; an empty list of
+  their type still encodes
 - `Params` and `evaluateWith`, to run the builtins under any of the five
   semantics variants and with signature verifiers; `evaluate` runs the latest
   variant with no verifiers

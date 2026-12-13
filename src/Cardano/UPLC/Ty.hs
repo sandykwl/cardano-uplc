@@ -13,10 +13,9 @@ module Cardano.UPLC.Ty (
 {- | In flat tag order, but with no 'Enum' instance: a list, array or pair
 encodes as a sequence of tags, so position is not the tag here.
 
-The three BLS12-381 types are here although "Cardano.UPLC.Constant" has no
-value of them. A type can occur without a value, as in an empty list of G1
-elements, and that program is legal. 'TyValue' is the ledger's @value@ type,
-tag 13.
+A type can occur without a value, as in an empty list of G1 elements, and that
+program is legal even though flat cannot write a BLS12-381 value. 'TyValue' is
+the ledger's @value@ type, tag 13.
 
 @since 0.1.0
 -}
