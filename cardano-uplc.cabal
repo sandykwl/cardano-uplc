@@ -7,8 +7,8 @@ description:
   Cardano smart contract compiles to. This package provides the abstract
   syntax, the flat binary codec scripts are stored in on chain, and a CEK
   machine that runs the core terms and the integer, bytestring, bitwise and
-  hash builtins, and the signature checks when given a verifier; the other
-  builtins follow in later releases.
+  hash builtins, and the signature and BLS12-381 builtins when given a library
+  for them; the other builtins follow in later releases.
   Where the Plutus specification and plutus-core differ, the package follows
   plutus-core, which the network runs. The tests include the official
   conformance cases for what the machine implements.
@@ -86,10 +86,12 @@ library
     Cardano.UPLC.Flat.Error
     Cardano.UPLC.Machine.Builtins
     Cardano.UPLC.Machine.Builtins.Bitwise
+    Cardano.UPLC.Machine.Builtins.Bls
     Cardano.UPLC.Machine.Builtins.ByteString
     Cardano.UPLC.Machine.Builtins.Error
     Cardano.UPLC.Machine.Builtins.Hash
     Cardano.UPLC.Machine.Builtins.Integer
+    Cardano.UPLC.Machine.Builtins.Unlift
     Cardano.UPLC.Machine.CekValue
 
   build-depends:
@@ -114,6 +116,7 @@ test-suite tests
   hs-source-dirs: test
   other-modules:
     Builtins.Bitwise
+    Builtins.Bls
     Builtins.ByteString
     Builtins.Hash
     Builtins.Integer

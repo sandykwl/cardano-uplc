@@ -37,6 +37,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   variant with no verifiers
 - The integer builtins, from `addInteger` to `expModInteger`, and
   `ifThenElse`
+- The nineteen BLS12-381 builtins, the seventeen from `bls12_381_G1_add` to
+  `bls12_381_finalVerify` and the two `multiScalarMul`, with the rules
+  plutus-core keeps outside its library: unlifting, the message and domain
+  separation tag bounds and the scalar bounds. The arithmetic comes from
+  `BlsOperations`, which the caller passes in `Params`; without it the
+  builtins are not supported
 - The bytestring builtins, from `appendByteString` to `byteStringToInteger`,
   and the bitwise ones, from `andByteString` to `findFirstSetBit`
 - The hash builtins: `sha2_256`, `sha3_256`, `blake2b_256`, `keccak_256`,

@@ -14,6 +14,7 @@ module Cardano.UPLC.Machine.Builtins (
   SemanticsVariant (..),
   Params (..),
   SignatureChecks (..),
+  BlsOperations (..),
   defaultParams,
   BuiltinError (..),
   forceCount,
@@ -28,12 +29,13 @@ import Data.Word (Word8)
 import Cardano.UPLC.Builtin (DefaultFun (..))
 import Cardano.UPLC.Constant (Constant (..))
 import Cardano.UPLC.Machine.Builtins.Bitwise qualified as W
+import Cardano.UPLC.Machine.Builtins.Bls (BlsOperations (..), runBls)
 import Cardano.UPLC.Machine.Builtins.ByteString qualified as B
 import Cardano.UPLC.Machine.Builtins.Error (BuiltinError (..))
 import Cardano.UPLC.Machine.Builtins.Hash qualified as H
 import Cardano.UPLC.Machine.Builtins.Integer qualified as I
+import Cardano.UPLC.Machine.Builtins.Unlift
 import Cardano.UPLC.Machine.CekValue (CekValue (..))
-import Cardano.UPLC.Ty (Ty (TyInteger))
 
 {- | Which builtin semantics to run. The ledger picks one from the ledger
 language and the protocol version, and this package leaves that choice to the
@@ -44,8 +46,8 @@ get C, then E from van Rossem.
 A and B behave the same and differ only in cost, which this package does not
 count. C and E make @consByteString@ refuse a first argument outside 0 to 255.
 D and E bound most integer and bytestring arguments, the amount of a shift or
-rotation, and the length @writeBits@ takes (4096 bytes). E is the one the
-conformance suite runs.
+rotation, the length @writeBits@ takes (4096 bytes), and the scalar of a
+BLS12-381 @scalarMul@ (4,096 bits). E is the one the conformance suite runs.
 
 @since 0.1.0
 -}
@@ -86,6 +88,11 @@ data Params = Params
     --
     -- @since 0.1.0
     signatureChecks :: !SignatureChecks
+  , -- | The BLS12-381 operations, if the caller has any. Without them the
+    -- nineteen BLS builtins are not run.
+    --
+    -- @since 0.1.0
+    blsOperations :: !(Maybe BlsOperations)
   }
 
 {- | The three signature verifiers, each taking the key, the message and the
@@ -117,8 +124,8 @@ data SignatureChecks = SignatureChecks
     checkSchnorr :: !(Maybe (ByteString -> ByteString -> ByteString -> Maybe Bool))
   }
 
-{- | Variant E, the one the conformance suite runs, and no signature
-verifiers, so the three signature builtins are not supported.
+{- | Variant E, the one the conformance suite runs, with no signature
+verifiers and no BLS12-381 operations, so those builtins are not supported.
 
 @since 0.1.0
 -}
@@ -127,6 +134,7 @@ defaultParams =
   Params
     { semanticsVariant = VariantE
     , signatureChecks = SignatureChecks Nothing Nothing Nothing
+    , blsOperations = Nothing
     }
 
 -- Forces, then arguments.
@@ -358,7 +366,7 @@ runBuiltin params f args = case (f, args) of
   (IfThenElse, [c, t, e]) -> do
     cond <- bool c
     Right (if cond then t else e)
-  _ -> Left Unsupported
+  _ -> runBls limited (blsOperations params) f args
   where
     var = semanticsVariant params
     checks = signatureChecks params
@@ -451,37 +459,6 @@ integerInBounds n = n >= negate integerBound && n < integerBound
 
 byteStringInBounds :: ByteString -> Bool
 byteStringInBounds s = BS.length s <= 65536
-
--- Unlifting. A value that is not a constant, and a constant of another type,
--- are the same failure.
-constant :: CekValue -> Either BuiltinError Constant
-constant = \case
-  VCon c -> Right c
-  _ -> Left ArgumentType
-
-integer :: CekValue -> Either BuiltinError Integer
-integer v = constant v >>= \case
-  CInteger n -> Right n
-  _ -> Left ArgumentType
-
-byteString :: CekValue -> Either BuiltinError ByteString
-byteString v = constant v >>= \case
-  CByteString s -> Right s
-  _ -> Left ArgumentType
-
-bool :: CekValue -> Either BuiltinError Bool
-bool v = constant v >>= \case
-  CBool b -> Right b
-  _ -> Left ArgumentType
-
-integerList :: CekValue -> Either BuiltinError [Integer]
-integerList v = constant v >>= \case
-  CList TyInteger xs -> traverse element xs
-  _ -> Left ArgumentType
-  where
-    element = \case
-      CInteger n -> Right n
-      _ -> Left ArgumentType
 
 -- The range is checked before the conversion, so nothing wraps.
 int64 :: CekValue -> Either BuiltinError Int64

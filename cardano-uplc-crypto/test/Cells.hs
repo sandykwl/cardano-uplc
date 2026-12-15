@@ -64,7 +64,7 @@ messageBound =
     , v <- [minBound .. maxBound]
     ]
   where
-    run v c = evaluateWith (Params v Crypto.libraryChecks) (call c)
+    run v c = evaluateWith (Params v Crypto.libraryChecks Nothing) (call c)
     call c = foldl (Apply ()) (Builtin () (builtin c)) [con (key c), con (message c), con (signature c)]
     builtin c = if scheme c == Ed25519 then VerifyEd25519Signature else VerifySchnorrSecp256k1Signature
     con = Constant () . CByteString :: ByteString -> Term DeBruijn ()

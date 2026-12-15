@@ -27,7 +27,7 @@ root = "test" </> "conformance"
 
 -- | Variant E is the one the conformance suite expects.
 params :: Params
-params = Params {semanticsVariant = VariantE, signatureChecks = Crypto.libraryChecks}
+params = Params {semanticsVariant = VariantE, signatureChecks = Crypto.libraryChecks, blsOperations = Nothing}
 
 conformanceTests :: IO TestTree
 conformanceTests = do

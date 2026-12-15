@@ -36,6 +36,7 @@ import Cardano.UPLC.Term (Program (Program), Term (..), Version (Version))
 import Cardano.UPLC.Test.Gen (Encodable (Encodable), Nested (Nested))
 import Cardano.UPLC.Ty (Ty (..))
 import Builtins.Bitwise (bitwiseTests)
+import Builtins.Bls (blsTests)
 import Builtins.ByteString (byteStringTests)
 import Builtins.Hash (hashTests)
 import Builtins.Integer (integerTests)
@@ -61,6 +62,7 @@ main = do
       , hashTests
       , signatureTests
       , bitwiseTests
+      , blsTests
       , conformance
       ]
 
