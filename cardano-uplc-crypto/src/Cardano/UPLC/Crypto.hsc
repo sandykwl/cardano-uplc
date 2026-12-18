@@ -3,8 +3,8 @@
 #include <secp256k1.h>
 #include <secp256k1_extrakeys.h>
 
-{- | The three signature verifiers of Plutus Core, on the C libraries the
-Cardano node runs.
+{- | The three signature verifiers and the BLS12-381 operations of Plutus Core,
+on the C libraries the Cardano node runs.
 
 Each verifier calls the libsodium or libsecp256k1 function that plutus-core
 reaches through @cardano-crypto-class@, so the verdicts are the chain's. A key
@@ -20,7 +20,9 @@ the check keeps the C functions from reading past a short buffer.
 @since 0.1.0
 -}
 module Cardano.UPLC.Crypto (
+  libraryParams,
   libraryChecks,
+  libraryBls,
 ) where
 
 import Control.Exception (evaluate, mask_)
@@ -32,7 +34,23 @@ import Foreign.ForeignPtr (ForeignPtr, FinalizerPtr, newForeignPtr, withForeignP
 import Foreign.Marshal.Alloc (allocaBytes)
 import Foreign.Ptr (Ptr, castPtr)
 import System.IO.Unsafe (unsafeDupablePerformIO, unsafePerformIO)
-import Cardano.UPLC.Machine (SignatureChecks (..))
+import Cardano.UPLC.Crypto.Bls (libraryBls)
+import Cardano.UPLC.Machine (Params (..), SignatureChecks (..), defaultParams)
+
+{- | 'defaultParams' with both fields this package fills: the verifiers and the
+BLS12-381 operations.
+
+@
+evaluateWith libraryParams term
+@
+
+The two are separate fields, and a @Params@ built with only one of them still
+compiles: the builtins of the other answer @NotSupported@ when they run.
+
+@since 0.1.0
+-}
+libraryParams :: Params
+libraryParams = defaultParams {signatureChecks = libraryChecks, blsOperations = Just libraryBls}
 
 {- | The three verifiers, ready to put in @Params@.
 

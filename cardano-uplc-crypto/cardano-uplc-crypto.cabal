@@ -1,13 +1,14 @@
 cabal-version:   3.0
 name:            cardano-uplc-crypto
 version:         0.1.0
-synopsis:        Signature verification for cardano-uplc, through libsodium and libsecp256k1
+synopsis:        Signature checks and BLS12-381 for cardano-uplc
 description:
   The three signature checks of Plutus Core, @verifyEd25519Signature@,
-  @verifyEcdsaSecp256k1Signature@ and @verifySchnorrSecp256k1Signature@, for
-  the machine in @cardano-uplc@. The verdicts come from the C libraries the
-  Cardano node runs, libsodium and libsecp256k1, so the package needs both
-  installed where @pkg-config@ can find them.
+  @verifyEcdsaSecp256k1Signature@ and @verifySchnorrSecp256k1Signature@, and
+  the BLS12-381 builtins, for the machine in @cardano-uplc@. The results come
+  from the C libraries the Cardano node runs, libsodium, libsecp256k1 and
+  blst, so the package needs all three installed where @pkg-config@ can find
+  them.
 
 license:         MIT
 license-file:    LICENSE
@@ -24,6 +25,18 @@ extra-source-files:
   test/conformance/LICENSE
   test/conformance/NOTICE
   test/conformance/SOURCE.md
+  test/conformance-bls/**/*.flat
+  test/conformance-bls/**/*.flat.expected
+  test/conformance-bls/LICENSE
+  test/conformance-bls/NOTICE
+  test/conformance-bls/SOURCE.md
+  test/bls-vectors/LICENSE
+  test/bls-vectors/NOTICE
+  test/bls-vectors/SOURCE.md
+  test/bls-vectors/hash-to-curve.tsv
+  test/bls-vectors/cardano-base/ec_operations_test_vectors
+  test/bls-vectors/cardano-base/pairing_test_vectors
+  test/bls-vectors/cardano-base/serde_test_vectors
   test/ed25519-edge-vectors.tsv
 
 tested-with:     GHC ==9.6.7 || ==9.8.4
@@ -52,12 +65,14 @@ library
   import:             lang
   hs-source-dirs:     src
   exposed-modules:    Cardano.UPLC.Crypto
+  other-modules:      Cardano.UPLC.Crypto.Bls
   build-depends:
     , bytestring     >=0.11 && <0.13
     , cardano-uplc   ^>=0.1
 
   pkgconfig-depends:
-    libsecp256k1 >=0.3.2
+    libblst >=0.3.14
+    , libsecp256k1 >=0.3.2
     , libsodium    >=1.0.18
 
 test-suite tests
@@ -66,10 +81,13 @@ test-suite tests
   main-is:        Test.hs
   hs-source-dirs: test
   other-modules:
+    BlsEdge
     Cells
     Conformance
     Edge
     Hex
+    Msm
+    Vectors
   build-depends:
     , bytestring
     , cardano-uplc

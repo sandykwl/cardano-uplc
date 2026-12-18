@@ -50,11 +50,20 @@ builtins, `constr` and `case`, and version gating follow in later releases. It
 has no execution budget: costing is outside the package's scope.
 
 The three signature builtins need libsodium and libsecp256k1, and the
-BLS12-381 builtins need a pairing library, which this package does not. Their
-length and bound rules are in the core, and the results come from verifiers
-and operations passed in `Params`. `cardano-uplc-crypto`, a second package in
-`cardano-uplc-crypto/`, binds the two signature libraries and provides the
-verifiers; see its README.
+BLS12-381 builtins need blst, which this package does not. Their length and
+bound rules are in the core, and the results come from verifiers and
+operations passed in `Params`. `cardano-uplc-crypto`, a second package in
+`cardano-uplc-crypto/`, binds the three C libraries and provides both; see its
+README.
+
+A BLS12-381 point is held as its compressed bytes. amaru-uplc, the Rust
+evaluator this package is ported from, calls blst inside its own crate and
+holds a point in blst's projective form. That is fast, and Cargo builds blst
+from source, so the C code costs it nothing extra. Here the core holds no C:
+like plutus-core, which calls blst only through `cardano-crypto-class`, it
+leaves the library calls to another package, and it builds without a system C
+library. The price is uncompressing the points and compressing the result in
+every operation.
 
 ## Correctness
 
@@ -71,9 +80,12 @@ run every official conformance case that uses only what the machine
 implements.
 
 The test suites include cases copied from the Plutus repository's conformance
-suite, which is under the Apache License 2.0. They are in `test/conformance`
-and `cardano-uplc-crypto/test/conformance`, each with its `LICENSE` and
-`NOTICE`; the package itself is MIT.
+suite, which is under the Apache License 2.0. They are in `test/conformance`,
+`cardano-uplc-crypto/test/conformance` and
+`cardano-uplc-crypto/test/conformance-bls`, each with its `LICENSE` and
+`NOTICE`. `cardano-uplc-crypto/test/bls-vectors` holds test vectors from
+cardano-base and blst, which are under the same licence, with cardano-base's
+`LICENSE` and `NOTICE`. The package itself is MIT.
 
 ## Running the tests
 
@@ -86,8 +98,9 @@ cabal test all -w ghc-9.6.7         # the other compiler CI uses
 cabal run -v0 test:tests -- -l      # list every test's name without running it
 ```
 
-The signature checks have their own suite, 440 tests, run from
-`cardano-uplc-crypto/` with the two C libraries installed; its README says how.
+The signature checks and the BLS12-381 builtins have their own suite, 666
+tests, run from `cardano-uplc-crypto/` with the three C libraries installed;
+its README says how.
 
 ## Comparing with plutus-core
 
