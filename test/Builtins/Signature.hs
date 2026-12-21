@@ -36,8 +36,7 @@ signatureTests =
 type T = Term DeBruijn ()
 type Check = ByteString -> ByteString -> ByteString -> Maybe Bool
 
--- A builtin, its key length, whether the message is fixed at 32 bytes, and
--- how to put a verifier in the record.
+-- What differs between the three builtins.
 data Spec = Spec
   { builtin :: DefaultFun
   , keyLen :: Int
@@ -76,7 +75,7 @@ okMessage :: Spec -> Int
 okMessage spec = if fixedMessage spec then 32 else 100
 
 under :: SemanticsVariant -> SignatureChecks -> T -> Either EvalError T
-under v checks = evaluateWith (Params v checks)
+under v checks = evaluateWith defaultParams {semanticsVariant = v, signatureChecks = checks}
 
 allVariants :: [SemanticsVariant]
 allVariants = [minBound .. maxBound]
@@ -144,7 +143,7 @@ argumentsInOrder =
               msg = BS.replicate (okMessage spec) 2
               sig = BS.replicate 64 3
               checks = install spec (\k m s -> Just (k == key && m == msg && s == sig))
-          evaluateWith (Params VariantE checks) (call (builtin spec) [con key, con msg, con sig])
+          evaluateWith defaultParams {signatureChecks = checks} (call (builtin spec) [con key, con msg, con sig])
             @?= Right (Constant () (CBool True))
       )
       specs
@@ -156,7 +155,7 @@ argumentTypes =
     mapM_
       ( \(_, spec) -> do
           let t = call (builtin spec) [con (bytes 1), Constant () (CInteger 1), con (bytes 64)]
-          evaluateWith (Params VariantE (install spec neverAsked)) t @?= Left (BuiltinArgumentType t)
+          evaluateWith defaultParams {signatureChecks = install spec neverAsked} t @?= Left (BuiltinArgumentType t)
       )
       specs
 

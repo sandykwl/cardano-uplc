@@ -1,5 +1,5 @@
 -- Kept apart from the root project so that building the core never asks
--- for libsodium or libsecp256k1. Run cabal from this directory.
+-- for libsodium, libsecp256k1 or blst. Run cabal from this directory.
 packages: . ..
 
 package cardano-uplc

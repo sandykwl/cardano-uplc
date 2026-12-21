@@ -1,10 +1,10 @@
-{- Plutus's conformance cases for the three signature builtins, run through
-the decoder and the machine with the verifiers of this package.
+{- Plutus's conformance cases for the signature and BLS12-381 builtins, run
+through the decoder and the machine with the operations of this package.
 
-Each case under test/conformance is a flat program and the flat program it
-evaluates to, or the text "evaluation failure". The cases are found when the
-tests run, so refreshing the directory needs no change here. Budgets are not
-checked.
+Each case under test/conformance and test/conformance-bls is a flat program
+and the flat program it evaluates to, or the text "evaluation failure". The
+cases are found when the tests run, so refreshing the directory needs no
+change here. Budgets are not checked.
 -}
 module Conformance (conformanceTests) where
 
@@ -18,25 +18,31 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
 import Cardano.UPLC.Crypto qualified as Crypto
 import Cardano.UPLC.Flat (decodeProgram)
-import Cardano.UPLC.Machine (EvalError (..), Params (..), SemanticsVariant (..), evaluateWith)
+import Cardano.UPLC.Machine (EvalError (..), Params, evaluateWith)
 import Cardano.UPLC.Term (Program (..))
 
 -- | Under @cabal test@ the working directory is the package root.
-root :: FilePath
-root = "test" </> "conformance"
+roots :: [(String, FilePath)]
+roots = [("Conformance", "test" </> "conformance"), ("Conformance (BLS12-381)", "test" </> "conformance-bls")]
 
--- | Variant E is the one the conformance suite expects.
+-- | Variant E, which 'Crypto.libraryParams' has, is the one the conformance
+-- suite expects.
 params :: Params
-params = Params {semanticsVariant = VariantE, signatureChecks = Crypto.libraryChecks}
+params = Crypto.libraryParams
 
 conformanceTests :: IO TestTree
-conformanceTests = do
-  found <- doesDirectoryExist root
-  if not found
-    then pure . testCase "Conformance" $ assertFailure (root <> " not found; run the tests from the package root")
-    else do
-      inputs <- sort . filter (".flat" `isSuffixOf`) <$> walk root
-      pure . testGroup "Conformance" $ map (runCase . dropExtension . makeRelative root) inputs
+conformanceTests = testGroup "Conformance" <$> traverse one roots
+  where
+    one (name, root) = do
+      found <- doesDirectoryExist root
+      if not found
+        then pure . testCase name $ assertFailure (root <> " not found; run the tests from the package root")
+        else do
+          inputs <- sort . filter (".flat" `isSuffixOf`) <$> walk root
+          pure $
+            if null inputs
+              then testCase name (assertFailure ("no case found under " <> root))
+              else testGroup name (map (runCase root . dropExtension . makeRelative root) inputs)
 
 walk :: FilePath -> IO [FilePath]
 walk dir = do
@@ -45,8 +51,8 @@ walk dir = do
   rest <- traverse walk dirs
   pure (filter (`notElem` dirs) entries <> concat rest)
 
-runCase :: FilePath -> TestTree
-runCase name = testCase name $ do
+runCase :: FilePath -> FilePath -> TestTree
+runCase root name = testCase name $ do
   input <- BS.readFile (root </> name <> ".flat")
   expected <- BS.readFile (root </> name <> ".flat.expected")
   case decodeProgram input of

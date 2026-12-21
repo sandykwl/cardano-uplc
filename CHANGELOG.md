@@ -27,13 +27,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   order; the package now depends on `containers`
 - `Cardano.UPLC.Machine`, the CEK machine for every term but `constr` and
   `case`
-- `Cardano.UPLC.Flat`, the flat codec, including `data` constants; the
-  encoder cannot fail
+- `Cardano.UPLC.Flat`, the flat codec, including `data` constants
+- `Cardano.UPLC.Bls`, the BLS12-381 values a constant can hold: two kinds of
+  point and a Miller loop result. Flat cannot write one, and `encodeProgram`
+  raises an error when it meets one, as plutus-core does; an empty list of
+  their type still encodes
 - `Params` and `evaluateWith`, to run the builtins under any of the five
   semantics variants and with signature verifiers; `evaluate` runs the latest
   variant with no verifiers
 - The integer builtins, from `addInteger` to `expModInteger`, and
   `ifThenElse`
+- The nineteen BLS12-381 builtins, the seventeen from `bls12_381_G1_add` to
+  `bls12_381_finalVerify` and the two `multiScalarMul`, with the rules
+  plutus-core keeps outside its library: unlifting, the message and domain
+  separation tag bounds and the scalar bounds. The arithmetic comes from
+  `BlsOperations`, which the caller passes in `Params`; without it the
+  builtins are not supported
 - The bytestring builtins, from `appendByteString` to `byteStringToInteger`,
   and the bitwise ones, from `andByteString` to `findFirstSetBit`
 - The hash builtins: `sha2_256`, `sha3_256`, `blake2b_256`, `keccak_256`,

@@ -10,13 +10,18 @@ last group covers types without values, and data constants.
 -}
 module Main (main) where
 
+import Control.Exception (ErrorCall (ErrorCall), evaluate, try)
+import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.Char (digitToInt)
 import Data.Foldable (toList)
 import Data.Text qualified as T
 import Data.Vector qualified as Vector
+import Data.Vector.Strict qualified as Strict
 import Test.Tasty (TestTree, adjustOption, defaultMain, testGroup)
 import Test.Tasty.HUnit (testCase, (@?=))
 import Test.Tasty.QuickCheck (QuickCheckTests, testProperty, (===))
+import Cardano.UPLC.Bls.Internal (G1Element (..), G2Element (..), MlResult (..))
 import Cardano.UPLC.Builtin (DefaultFun (..))
 import Cardano.UPLC.Constant (Constant (..))
 import Cardano.UPLC.Data qualified as Data
@@ -31,6 +36,7 @@ import Cardano.UPLC.Term (Program (Program), Term (..), Version (Version))
 import Cardano.UPLC.Test.Gen (Encodable (Encodable), Nested (Nested))
 import Cardano.UPLC.Ty (Ty (..))
 import Builtins.Bitwise (bitwiseTests)
+import Builtins.Bls (blsTests)
 import Builtins.ByteString (byteStringTests)
 import Builtins.Hash (hashTests)
 import Builtins.Integer (integerTests)
@@ -46,7 +52,7 @@ main = do
   defaultMain . adjustOption (max (1_000 :: QuickCheckTests)) $
     testGroup
       "cardano-uplc"
-      [ testGroup "Flat" [tagTables, roundTrips, annotations, golden, goldenShapes, goldenChunks, goldenSpec, negatives, padding, readingRules, gaps]
+      [ testGroup "Flat" [tagTables, roundTrips, annotations, golden, goldenShapes, goldenChunks, goldenSpec, negatives, padding, readingRules, gaps, blsValues]
       , dataCborTests
       , valueFlatTests
       , machineTests
@@ -56,6 +62,7 @@ main = do
       , hashTests
       , signatureTests
       , bitwiseTests
+      , blsTests
       , conformance
       ]
 
@@ -351,3 +358,84 @@ gaps =
     dataI0 = Program () (Version 1 1 0) (Constant () (CData (Data.I 0)))
     dataI0Bytes = BS.pack [0x01, 0x01, 0x00, 0x4c, 0x01, 0x01, 0x00, 0x00, 0x01]
 
+-- Flat has no form for a BLS12-381 value, and plutus-core raises when asked
+-- to write one. The type alone is fine. The two empty lists stand with the
+-- same bits in plutus-core's multiScalarMul conformance cases; the empty
+-- array is worked out from the format and has not been run through
+-- plutus-core.
+blsValues :: TestTree
+blsValues =
+  testGroup
+    "BLS12-381 values"
+    [ testGroup
+        "empty containers encode"
+        [ emptyContainer "list of G1 elements" "0101004bd721" (CList TyBLS12_381_G1_Element [])
+        , emptyContainer "list of G2 elements" "0101004bd741" (CList TyBLS12_381_G2_Element [])
+        , emptyContainer "array of MlResults" "0101004bf361" (CArray TyBLS12_381_MlResult (Strict.fromList []))
+        ]
+    , testGroup
+        "a value is refused"
+        [ refused "a G1 element" g1Message (CBLS12_381_G1_Element (G1Element (BS.replicate 48 1)))
+        , refused "a G2 element" g2Message (CBLS12_381_G2_Element (G2Element (BS.replicate 96 1)))
+        , refused "an MlResult" mlMessage (CBLS12_381_MlResult (MlResult (BS.replicate 576 1)))
+        , refused "a G1 element in a list" g1Message (CList TyBLS12_381_G1_Element [CBLS12_381_G1_Element (G1Element (BS.replicate 48 1))])
+        , refused "a G2 element in a pair" g2Message (CPair TyBLS12_381_G2_Element TyInteger (CBLS12_381_G2_Element (G2Element (BS.replicate 96 1))) (CInteger 1))
+        , refused "a G1 element in an array" g1Message (CArray TyBLS12_381_G1_Element (Strict.fromList [CBLS12_381_G1_Element (G1Element (BS.replicate 48 1))]))
+        , refused "an MlResult as the second of a pair" mlMessage (CPair TyInteger TyBLS12_381_MlResult (CInteger 1) (CBLS12_381_MlResult (MlResult (BS.replicate 576 1))))
+        ]
+    , testGroup
+        "the decoder refuses a value"
+        [ decodeRefused "a G2 element" "0100 1 1010 0" TyBLS12_381_G2_Element 34
+        , decodeRefused "an MlResult" "0100 1 1011 0" TyBLS12_381_MlResult 34
+        , -- 24 bits of version, 4 of term tag, 16 of type, then the bit that
+          -- says an element follows.
+          decodeRefused "an element of a list" "0100 1 0111 1 0101 1 1001 0 1" TyBLS12_381_G1_Element 45
+        , decodeRefused "the first of a pair" "0100 1 0111 1 0111 1 0110 1 1001 1 0000 0" TyBLS12_381_G1_Element 54
+        , decodeRefused "an element of an array" "0100 1 0111 1 1100 1 1001 0 1" TyBLS12_381_G1_Element 45
+        , -- The integer 0 takes eight bits before the element.
+          decodeRefused "the second of a pair" "0100 1 0111 1 0111 1 0110 1 0000 1 1001 0 00000000" TyBLS12_381_G1_Element 62
+        ]
+    , testCase "a point prints as its hex, an MlResult as opaque" $ do
+        show (G1Element (BS.pack [0x00, 0xab])) @?= "0x00ab"
+        show (G2Element (BS.pack [0xc0, 0x0f])) @?= "0xc00f"
+        show (MlResult (BS.replicate 576 1)) @?= "<opaque>"
+    ]
+  where
+    version = "00000001 00000001 00000000 "
+    g1Message = "Flat encoding is not supported for objects of type bls12_381_G1_element: use bls12_381_G1_compress to obtain a bytestring instead."
+    g2Message = "Flat encoding is not supported for objects of type bls12_381_G2_element: use bls12_381_G2_compress to obtain a bytestring instead."
+    mlMessage = "Flat encoding is not supported for objects of type bls12_381_mlresult"
+
+    emptyContainer name hex c =
+      testCase name $ do
+        let p = Program () (Version 1 1 0) (Constant () c)
+        encodeProgram p @?= unhex hex
+        decodeProgram (unhex hex) @?= Right p
+
+    -- The error is raised only when the bytes are demanded, so the test
+    -- forces their length.
+    refused name message c =
+      testCase name $ do
+        r <- try (evaluate (BS.length (encodeProgram (Program () (Version 1 1 0) (Constant () c)))))
+        -- The pattern leaves out the call stack the exception also carries.
+        either (\(ErrorCall m) -> m) show r @?= message
+
+    decodeRefused name bits ty offset =
+      testCase name $
+        decodeProgram (fromBits (version <> bits)) @?= Left (UnsupportedValue ty offset)
+
+unhex :: String -> ByteString
+unhex = BS.pack . go
+  where
+    go (a : b : rest) = fromIntegral (digitToInt a * 16 + digitToInt b) : go rest
+    go _ = []
+
+-- Bits written out, spaces ignored, then flat's padding: zeros and a 1 to the
+-- end of the byte.
+fromBits :: String -> ByteString
+fromBits s = BS.pack (bytes (bits <> replicate pad '0' <> "1"))
+  where
+    bits = filter (`elem` "01") s
+    pad = (7 - length bits) `mod` 8
+    bytes [] = []
+    bytes xs = foldl (\acc b -> acc * 2 + (if b == '1' then 1 else 0)) 0 (take 8 xs) : bytes (drop 8 xs)

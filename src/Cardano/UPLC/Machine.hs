@@ -9,10 +9,10 @@ specification's.
 
 This release runs @var@, @lam@, @apply@, @delay@, @force@, constants, @error@
 and @builtin@, for the integer, bytestring, bitwise and hash builtins and
-@ifThenElse@, and for the signature builtins when t'Params' carries their
-verifiers. @constr@ and @case@, and the builtins of later releases, are
-refused with 'NotSupported'. There is no execution budget: a term that never
-finishes keeps the machine running.
+@ifThenElse@, and for the signature and BLS12-381 builtins when t'Params'
+carries their verifiers and operations. @constr@ and @case@, and the builtins
+of later releases, are refused with 'NotSupported'. There is no execution
+budget: a term that never finishes keeps the machine running.
 
 @since 0.1.0
 -}
@@ -21,6 +21,7 @@ module Cardano.UPLC.Machine (
   evaluateWith,
   Params (..),
   SignatureChecks (..),
+  BlsOperations (..),
   defaultParams,
   SemanticsVariant (..),
   EvalError (..),
@@ -30,6 +31,7 @@ import Data.Word (Word64)
 import Cardano.UPLC.Builtin (DefaultFun)
 import Cardano.UPLC.Machine.Builtins (
   BuiltinError (..),
+  BlsOperations (..),
   Params (..),
   SemanticsVariant (..),
   SignatureChecks (..),
@@ -44,7 +46,8 @@ import Cardano.UPLC.Term (Term (..))
 
 {- | Why evaluation stopped without a value. On chain all but 'NotSupported'
 are the same failure, and the names are for the person reading the error.
-'NotSupported' is different: it marks what this release does not run yet.
+'NotSupported' is different: it marks what this release does not run yet, or
+a builtin whose verifier or operations the caller did not pass.
 
 Apart from 'NotSupported', where an error carries a term it is the term
 plutus-core reports as the cause.
@@ -91,9 +94,10 @@ data EvalError
     --
     -- @since 0.1.0
     BuiltinFailure !(Term DeBruijn ())
-  | -- | @constr@, @case@, or a builtin this release does not run yet.
-    -- Evaluation stops when the machine reaches one; what runs before that
-    -- has run. For a builtin the term is the saturated application.
+  | -- | @constr@, @case@, a builtin this release does not run yet, or one
+    -- whose verifier or operations the caller did not pass. Evaluation stops
+    -- when the machine reaches one; what runs before that has run. For a
+    -- builtin the term is the saturated application.
     --
     -- @since 0.1.0
     NotSupported !(Term DeBruijn ())
@@ -115,10 +119,10 @@ data Frame
     FrameAwaitArg !CekValue
 
 {- | Evaluate a term under 'defaultParams': the semantics of 'VariantE', the
-one the conformance suite runs, and no signature verifiers. Annotations are
-dropped, so the result carries @()@. The result is the value the term reduces
-to, turned back into a term, with the variables its closures captured
-replaced by what they were bound to.
+one the conformance suite runs, and no signature verifiers or BLS12-381
+operations. Annotations are dropped, so the result carries @()@. The result
+is the value the term reduces to, turned back into a term, with the variables
+its closures captured replaced by what they were bound to.
 
 @since 0.1.0
 -}

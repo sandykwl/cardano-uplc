@@ -43,28 +43,49 @@ constants with plutus-core's refusals.
 `Cardano.UPLC.Machine` is the CEK machine. It runs every term except
 `constr` and `case`, and of the builtins it runs the integer, bytestring and
 bitwise ones, the six hashes and `ifThenElse`, under any of plutus-core's five
-semantics variants. It runs the signature checks too when the caller passes
-verifiers, as the next paragraph says. Anything else it refuses with
-`NotSupported`. The other builtins, `constr` and `case`, and version gating
-follow in later releases. It has no execution budget: costing is outside the
-package's scope.
+semantics variants. It runs the signature checks and the BLS12-381 builtins
+too when the caller passes verifiers and curve operations, as the next
+paragraph says. Anything else it refuses with `NotSupported`. The other
+builtins, `constr` and `case`, and version gating follow in later releases. It
+has no execution budget: costing is outside the package's scope.
 
-The three signature builtins need libsodium and libsecp256k1, which this
-package does not. Their length rules are in the core, and the verdicts come
-from a verifier passed in `Params`. `cardano-uplc-crypto`, a second package in
-`cardano-uplc-crypto/`, binds the two C libraries and provides one; see its
+The three signature builtins need libsodium and libsecp256k1, and the
+BLS12-381 builtins need blst, which this package does not. Their length and
+bound rules are in the core, and the results come from verifiers and
+operations passed in `Params`. `cardano-uplc-crypto`, a second package in
+`cardano-uplc-crypto/`, binds the three C libraries and provides both; see its
 README.
+
+A BLS12-381 point is held as its compressed bytes. amaru-uplc, the Rust
+evaluator this package is ported from, calls blst inside its own crate and
+holds a point in blst's projective form. That is fast, and Cargo builds blst
+from source, so the C code costs it nothing extra. Here the core holds no C:
+like plutus-core, which calls blst only through `cardano-crypto-class`, it
+leaves the library calls to another package, and it builds without a system C
+library. The price is uncompressing the points and compressing the result in
+every operation.
 
 ## Correctness
 
 Where `plutus-core` and the Plutus Core specification differ, behaviour
-matches `plutus-core`, the implementation the network runs. The test suites
-run the official conformance cases for everything the machine implements.
+matches `plutus-core`, the implementation the network runs. One example is
+the flat tags of six BLS12-381 builtins. Table C.6 of the specification
+(edition of 5 November 2026) numbers `bls12_381_G1_hashToGroup`,
+`bls12_381_G1_compress` and `bls12_381_G1_uncompress` 58, 59 and 60, and
+`plutus-core` numbers them 60, 58 and 59. The G2 builtins differ in the same
+way at 65 to 67. Another is the scalar bounds on the BLS12-381 builtins:
+`plutus-core` refuses a scalar that is too large, where the specification
+says the scalar multiplications cannot fail. The test suites
+run every official conformance case that uses only what the machine
+implements.
 
 The test suites include cases copied from the Plutus repository's conformance
-suite, which is under the Apache License 2.0. They are in `test/conformance`
-and `cardano-uplc-crypto/test/conformance`, each with its `LICENSE` and
-`NOTICE`; the package itself is MIT.
+suite, which is under the Apache License 2.0. They are in `test/conformance`,
+`cardano-uplc-crypto/test/conformance` and
+`cardano-uplc-crypto/test/conformance-bls`, each with its `LICENSE` and
+`NOTICE`. `cardano-uplc-crypto/test/bls-vectors` holds test vectors from
+cardano-base and blst, which are under the same licence, with cardano-base's
+`LICENSE` and `NOTICE`. The package itself is MIT.
 
 ## Running the tests
 
@@ -72,13 +93,14 @@ From the package root, since the conformance runner reads `test/conformance`
 relative to it:
 
 ```bash
-cabal test all                      # the whole suite, 1,094 tests
+cabal test all                      # the whole suite, 1,145 tests
 cabal test all -w ghc-9.6.7         # the other compiler CI uses
 cabal run -v0 test:tests -- -l      # list every test's name without running it
 ```
 
-The signature checks have their own suite, 440 tests, run from
-`cardano-uplc-crypto/` with the two C libraries installed; its README says how.
+The signature checks and the BLS12-381 builtins have their own suite, 666
+tests, run from `cardano-uplc-crypto/` with the three C libraries installed;
+its README says how.
 
 ## Comparing with plutus-core
 
